@@ -20,12 +20,6 @@ export default function Auth({ signup = false }: { signup?: boolean }) {
 
   const notReady = () => setMessage('ยังไม่ได้ตั้งค่า Supabase ในไฟล์ .env.local')
 
-  async function social(provider: 'google' | 'facebook') {
-    if (!supabase) return notReady()
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } })
-    if (error) setMessage(error.message)
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!supabase) return notReady()
