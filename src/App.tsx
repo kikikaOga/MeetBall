@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import './App.css'
 
 // ข้อมูลสมมติ ภายหลังเปลี่ยนเป็นข้อมูลจาก API
@@ -17,15 +18,6 @@ function distance(a: Pos, b: Pos) {
   return Math.hypot(x, y) * 6371
 }
 
-function Ball() {
-  return (
-    <svg className="ball" viewBox="0 0 120 120" aria-hidden="true">
-      <path className="fill" d="M62 9c29 1 50 24 49 53-2 30-24 49-52 49C30 110 9 89 10 59 11 31 33 8 62 9Z" />
-      <path d="M60 10c-4 30 3 70-1 100M11 62c30-5 66 3 99-2M26 24c22 18 24 54 1 73M95 23c-23 17-25 55-2 75" />
-    </svg>
-  )
-}
-
 export default function App() {
   const [province, setProvince] = useState('ทั้งหมด')
   const [me, setMe] = useState<Pos | null>(null)
@@ -33,6 +25,8 @@ export default function App() {
   const [activeId, setActiveId] = useState(1)
   const [chats, setChats] = useState<Record<number, string[]>>({})
   const [text, setText] = useState('')
+  const [inChat, setInChat] = useState(false)
+  const [liked, setLiked] = useState<number[]>([])
 
   const courts = COURTS
     .filter((c) => province === 'ทั้งหมด' || c.province === province)
@@ -59,50 +53,86 @@ export default function App() {
     setText('')
   }
 
+  function openChat(id: number) {
+    setActiveId(id)
+    setInChat(true)
+    window.scrollTo(0, 0)
+  }
+
   return (
-    <main className="page">
-      <header className="hero">
-        <div>
-          <h1>วันนี้ไปชู้ตที่ไหนดี?</h1>
-          <p>หาสนามบาสใกล้คุณ แล้วทักเพื่อนร่วมสนามก่อนออกจากบ้าน</p>
-          <div className="actions">
-            <button className="btn" onClick={locate}>หาสนามใกล้ฉัน</button>
+    <main className="page app">
+      <header className="top">
+        <h1>ชู้ตไหนดี</h1>
+        <Link className="btn" to="/login">เข้าสู่ระบบ</Link>
+      </header>
+
+      {inChat ? (
+        <section className="chat">
+          <h2>{active.name}</h2>
+          <div className="messages" aria-live="polite">
+            {chats[activeId]?.length
+              ? chats[activeId].map((m, i) => <p key={i} className="bubble">{m}</p>)
+              : <p className="muted">ยังไม่มีใครทัก ลองถามว่า “เย็นนี้มีใครไปบ้าง?”</p>}
+          </div>
+          <form onSubmit={send}>
+            <input aria-label="ข้อความ" value={text} onChange={(e) => setText(e.target.value)} placeholder="ส่งข้อความ" />
+            <button className="btn">ส่ง</button>
+          </form>
+        </section>
+      ) : (
+        <>
+          <nav className="stories" aria-label="ห้องแชตสนาม">
+            {courts.map((c) => (
+              <button key={c.id} onClick={() => openChat(c.id)}>
+                <span className="ring">🏀</span>
+                <small>{c.name.replace('สนามตัวอย่าง ', '')}</small>
+              </button>
+            ))}
+          </nav>
+
+          <div className="filters">
+            <button className="btn" onClick={locate}>ใกล้ฉัน</button>
             <select aria-label="เลือกจังหวัด" value={province} onChange={(e) => setProvince(e.target.value)}>
               <option>ทั้งหมด</option>
               <option>นนทบุรี</option>
               <option>กรุงเทพฯ</option>
             </select>
           </div>
-          <p role="status">{status}</p>
-        </div>
-        <Ball />
-      </header>
+          <p role="status" className="muted">{status}</p>
 
-      <div className="columns">
-        <section>
-          <h2>สนามบาส</h2>
+          <div className="feed">
           {courts.map((c) => (
-            <button key={c.id} className="court" aria-pressed={c.id === activeId} onClick={() => setActiveId(c.id)}>
-              <strong>{c.name}</strong>
-              <span>{c.province}, {c.info}</span>
-              {me && <span>ห่างประมาณ {distance(me, c).toFixed(1)} กม.</span>}
-            </button>
+            <article key={c.id} className="post">
+              <header>
+                <span className="ring">🏀</span>
+                <div>
+                  <strong>{c.name}</strong>
+                  <small>{c.province}{me && `, ห่าง ${distance(me, c).toFixed(1)} กม.`}</small>
+                </div>
+              </header>
+              <div className="photo" role="img" aria-label="ภาพลายเส้นสนามบาส" />
+              <div className="post-actions">
+                <button
+                  aria-label="ถูกใจ"
+                  aria-pressed={liked.includes(c.id)}
+                  onClick={() => setLiked(liked.includes(c.id) ? liked.filter((i) => i !== c.id) : [...liked, c.id])}
+                >
+                  {liked.includes(c.id) ? '♥' : '♡'}
+                </button>
+                <button onClick={() => openChat(c.id)}>💬 เข้าห้องแชต</button>
+              </div>
+              <p>{c.info}</p>
+            </article>
           ))}
-        </section>
-
-        <section className="chat">
-          <h2>ห้องแชต {active.name}</h2>
-          <div className="messages" aria-live="polite">
-            {chats[activeId]?.length
-              ? chats[activeId].map((m, i) => <p key={i} className="bubble">{m}</p>)
-              : <p>ยังไม่มีใครทัก ลองถามว่า “เย็นนี้มีใครไปบ้าง?”</p>}
           </div>
-          <form onSubmit={send}>
-            <input aria-label="ข้อความ" value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ข้อความ" />
-            <button className="btn">ส่ง</button>
-          </form>
-        </section>
-      </div>
+        </>
+      )}
+
+      <nav className="tabs">
+        <button aria-pressed={!inChat} onClick={() => setInChat(false)}>หน้าหลัก</button>
+        <button aria-pressed={inChat} onClick={() => setInChat(true)}>แชต</button>
+        <Link to="/login">โปรไฟล์</Link>
+      </nav>
     </main>
   )
 }

@@ -1,59 +1,84 @@
-@import url('https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&display=swap');
 
 :root {
-  --paper: #fbefd5;
-  --card: #fffaf0;
-  --ink: #3d2516;
-  --ball: #ee8a2f;
-  --court: #f6cf8b;
-  --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  color-scheme: dark;
+  --bg: #05060f; --card: #0f1125; --line: #272a4d; --ink: #f2f3ff;
+  --muted: #a3a7c9; --violet: #7048e8; --blue: #3aa8ff; --pink: #e05bd8;
 }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+#root { width: 100%; max-width: none; margin: 0; border: 0; }
 
-body { margin: 0; background: var(--paper); color: var(--ink); }
+.page { box-sizing: border-box; max-width: 470px; margin: 0 auto; padding: 12px 14px 84px; font: 15px/1.5 Anuphan, system-ui, sans-serif; text-align: left; }
+.page h1, .page h2 { margin: 0; color: var(--ink); font: 700 22px/1.3 Anuphan, system-ui, sans-serif; letter-spacing: 0; }
 
-/* ทับค่าเดิมจาก index.css ของ Vite */
-#root { width: 100%; max-width: none; margin: 0; border: 0; text-align: left; }
+.page button, .page select, .page input { font: inherit; color: var(--ink); }
+.page button { background: none; border: 0; cursor: pointer; }
+.page .btn { display: inline-block; padding: 8px 16px; border: 0; border-radius: 10px; background: var(--violet); color: #fff; font-weight: 600; text-decoration: none; }
+.page select, .page input { padding: 8px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.page :is(a, button, select, input):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-.page {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px 48px;
-  font: 16px/1.6 Mali, system-ui, sans-serif;
+.top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+.stories { display: flex; gap: 14px; overflow-x: auto; padding: 14px 0; }
+.page .stories button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; flex-shrink: 0; padding: 2px; }
+.stories .ring { width: 62px; height: 62px; font-size: 28px; }
+.ring { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; border: 3px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(45deg, var(--blue), var(--violet), var(--pink)) border-box; }
+
+.filters { display: flex; gap: 8px; }
+.muted, .post small { color: var(--muted); }
+
+.post { margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.post header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.post small { display: block; }
+.photo {
+  aspect-ratio: 1; border-radius: 6px; border: 1px solid var(--line);
+  background:
+    radial-gradient(circle, transparent 17%, #c9ccff 17.5%, transparent 18.5%),
+    linear-gradient(90deg, transparent 49.7%, #c9ccff 49.7% 50.3%, transparent 50.3%),
+    radial-gradient(1px 1px at 30% 40%, #fff, transparent) 0 0 / 90px 90px,
+    radial-gradient(ellipse at 20% 10%, #4b2a9e, transparent 60%),
+    radial-gradient(ellipse at 85% 90%, #14598f, transparent 60%),
+    var(--card);
 }
+.page .post-actions button { padding: 8px 12px 0 0; font-size: 17px; }
+.page .post-actions button[aria-pressed] { font-size: 26px; }
+.page .post-actions button[aria-pressed='true'] { color: var(--pink); }
 
-.page h1, .page h2 { color: var(--ink); font-family: inherit; line-height: 1.3; }
-.page h1 { font-size: clamp(30px, 6vw, 52px); margin: 0 0 8px; letter-spacing: 0; }
-.page h2 { font-size: 22px; margin: 0 0 12px; }
-
-.hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
-.ball { width: 180px; flex-shrink: 0; fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; rotate: -10deg; }
-.ball .fill { fill: var(--ball); }
-
-.actions { display: flex; flex-wrap: wrap; gap: 12px; }
-
-.btn, select, input, .court, .chat {
-  font: inherit;
-  color: var(--ink);
-  background: var(--card);
-  border: 3px solid var(--ink);
-  border-radius: var(--wobble);
-}
-.btn, select, input { padding: 8px 18px; }
-.btn { background: var(--ball); font-weight: 700; cursor: pointer; box-shadow: 3px 4px 0 var(--ink); }
-.btn:active { translate: 3px 4px; box-shadow: none; }
-:is(button, select, input):focus-visible { outline: 3px dashed var(--ink); outline-offset: 4px; }
-
-.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
-.court { display: flex; flex-direction: column; width: 100%; text-align: left; padding: 14px 20px; margin-bottom: 14px; cursor: pointer; }
-.court[aria-pressed='true'] { background: var(--court); box-shadow: 4px 5px 0 var(--ink); }
-
-.chat { padding: 18px; }
-.messages { height: 260px; overflow-y: auto; }
-.bubble { width: fit-content; max-width: 85%; margin: 0 0 8px auto; padding: 6px 14px; background: var(--court); border: 2px solid var(--ink); border-radius: 18px 18px 4px 18px; overflow-wrap: anywhere; }
-.chat form { display: flex; gap: 10px; }
+.chat h2 { padding: 12px 0; font-size: 18px; }
+.messages { height: 55dvh; overflow-y: auto; }
+.bubble { width: fit-content; max-width: 80%; margin: 0 0 6px auto; padding: 8px 14px; border-radius: 20px; background: linear-gradient(135deg, var(--violet), #3563d9); overflow-wrap: anywhere; }
+.chat form { display: flex; gap: 8px; }
 .chat input { flex: 1; min-width: 0; }
 
-@media (max-width: 700px) {
-  .columns { grid-template-columns: 1fr; }
-  .ball { width: 90px; }
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.tabs a, .page .tabs button { color: var(--muted); text-decoration: none; padding: 4px 12px; }
+.page .tabs button[aria-pressed='true'] { color: var(--ink); font-weight: 700; }
+
+.auth { display: flex; flex-direction: column; gap: 14px; padding-top: 32px; text-align: center; }
+.auth form { display: flex; flex-direction: column; gap: 10px; }
+
+/* html body #root ชนะค่าเดิมใน index.css ไม่ว่าไฟล์ไหนโหลดก่อน */
+html body #root { width: 100%; max-width: none; margin: 0; border: 0; }
+.page { width: 100%; margin-inline: auto; }
+.feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 20px; align-items: start; }
+
+@media (min-width: 700px) {
+  .page.app { max-width: 720px; padding-inline: 24px; }
+  .chat { width: 100%; max-width: 600px; margin-inline: auto; }
 }
+@media (min-width: 1100px) {
+  .page.app { max-width: 1100px; }
+}
+
+/* หน้าเข้าสู่ระบบแบบการ์ดขอบเรืองแสง */
+.page.auth { min-height: 100dvh; justify-content: center; padding-block: 24px; }
+.auth-card { display: flex; flex-direction: column; gap: 14px; padding: 28px 22px; border-radius: 28px; border: 2px solid transparent; background: linear-gradient(#0f1125ee, #0f1125ee) padding-box, linear-gradient(150deg, var(--blue), var(--violet), var(--pink)) border-box; box-shadow: 0 0 60px #7048e855; }
+.orbit { align-self: center; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; font-size: 44px; background: radial-gradient(circle at 30% 30%, #4b2a9e, #0b0d1e); box-shadow: 0 0 0 8px #3aa8ff22, 0 0 0 18px #e05bd814; margin-bottom: 14px; animation: float 4s ease-in-out infinite; }
+@keyframes float { 50% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .orbit { animation: none; } }
+.page .auth form input { padding: 13px 16px; border-radius: 14px; }
+.page .auth form .btn { padding: 12px; border-radius: 14px; background: linear-gradient(90deg, #2f6fd6, var(--violet), #a93fa6); }
+.page .peek { align-self: flex-end; color: var(--muted); font-size: 13px; padding: 0; }
+.or { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.page .social { padding: 11px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff0d; font-weight: 600; }
