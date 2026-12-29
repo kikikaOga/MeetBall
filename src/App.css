@@ -1,0 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap');
+
+:root {
+  --paper: #fbefd5;
+  --card: #fffaf0;
+  --ink: #3d2516;
+  --ball: #ee8a2f;
+  --court: #f6cf8b;
+  --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
+}
+
+body { margin: 0; background: var(--paper); color: var(--ink); }
+
+/* ทับค่าเดิมจาก index.css ของ Vite */
+#root { width: 100%; max-width: none; margin: 0; border: 0; text-align: left; }
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  font: 16px/1.6 Mali, system-ui, sans-serif;
+}
+
+.page h1, .page h2 { color: var(--ink); font-family: inherit; line-height: 1.3; }
+.page h1 { font-size: clamp(30px, 6vw, 52px); margin: 0 0 8px; letter-spacing: 0; }
+.page h2 { font-size: 22px; margin: 0 0 12px; }
+
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
+.ball { width: 180px; flex-shrink: 0; fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; rotate: -10deg; }
+.ball .fill { fill: var(--ball); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.btn, select, input, .court, .chat {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 3px solid var(--ink);
+  border-radius: var(--wobble);
+}
+.btn, select, input { padding: 8px 18px; }
+.btn { background: var(--ball); font-weight: 700; cursor: pointer; box-shadow: 3px 4px 0 var(--ink); }
+.btn:active { translate: 3px 4px; box-shadow: none; }
+:is(button, select, input):focus-visible { outline: 3px dashed var(--ink); outline-offset: 4px; }
+
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.court { display: flex; flex-direction: column; width: 100%; text-align: left; padding: 14px 20px; margin-bottom: 14px; cursor: pointer; }
+.court[aria-pressed='true'] { background: var(--court); box-shadow: 4px 5px 0 var(--ink); }
+
+.chat { padding: 18px; }
+.messages { height: 260px; overflow-y: auto; }
+.bubble { width: fit-content; max-width: 85%; margin: 0 0 8px auto; padding: 6px 14px; background: var(--court); border: 2px solid var(--ink); border-radius: 18px 18px 4px 18px; overflow-wrap: anywhere; }
+.chat form { display: flex; gap: 10px; }
+.chat input { flex: 1; min-width: 0; }
+
+@media (max-width: 700px) {
+  .columns { grid-template-columns: 1fr; }
+  .ball { width: 90px; }
+}
