@@ -1,17 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { fetchNearbyCourts, fetchProvinceCourts, type Court, type Position, type Province } from './lib/openStreetMap'
 import './App.css'
 
-// ข้อมูลสมมติ ภายหลังเปลี่ยนเป็นข้อมูลจาก API
-const COURTS = [
-  { id: 1, name: 'สนามตัวอย่าง ริมคลอง', province: 'นนทบุรี', lat: 13.91, lng: 100.42, info: 'กลางแจ้ง เปิดไฟถึง 3 ทุ่ม' },
-  { id: 2, name: 'สนามตัวอย่าง หน้าตลาด', province: 'นนทบุรี', lat: 13.86, lng: 100.51, info: 'ในร่ม มีค่าบริการ' },
-  { id: 3, name: 'สนามตัวอย่าง สวนใหญ่', province: 'กรุงเทพฯ', lat: 13.81, lng: 100.55, info: 'กลางแจ้ง เล่นฟรี' },
-]
-type Pos = { lat: number; lng: number }
-
 // ระยะทางเส้นตรง (กม.)
-function distance(a: Pos, b: Pos) {
+function distance(a: Position, b: Position) {
   const r = Math.PI / 180
   const x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r)
   const y = (b.lat - a.lat) * r
@@ -19,19 +12,54 @@ function distance(a: Pos, b: Pos) {
 }
 
 export default function App() {
-  const [province, setProvince] = useState('ทั้งหมด')
-  const [me, setMe] = useState<Pos | null>(null)
+  const [province, setProvince] = useState<'ทั้งหมด' | Province>('ทั้งหมด')
+  const [me, setMe] = useState<Position | null>(null)
+  const [courts, setCourts] = useState<Court[]>([])
+  const [activeCourt, setActiveCourt] = useState<Court | null>(null)
   const [status, setStatus] = useState('')
-  const [activeId, setActiveId] = useState(1)
-  const [chats, setChats] = useState<Record<number, string[]>>({})
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [retry, setRetry] = useState(0)
+  const [chats, setChats] = useState<Record<string, string[]>>({})
   const [text, setText] = useState('')
   const [inChat, setInChat] = useState(false)
-  const [liked, setLiked] = useState<number[]>([])
+  const [liked, setLiked] = useState<string[]>([])
 
-  const courts = COURTS
-    .filter((c) => province === 'ทั้งหมด' || c.province === province)
-    .sort((a, b) => (me ? distance(me, a) - distance(me, b) : 0))
-  const active = COURTS.find((c) => c.id === activeId)!
+  useEffect(() => {
+    const controller = new AbortController()
+    let current = true
+
+    async function loadCourts() {
+      setLoading(true)
+      setError('')
+      setStatus('')
+      try {
+        const found = me && province === 'ทั้งหมด'
+          ? await fetchNearbyCourts(me, controller.signal)
+          : province === 'ทั้งหมด'
+            ? (await Promise.all([
+                fetchProvinceCourts('กรุงเทพฯ', controller.signal),
+                fetchProvinceCourts('นนทบุรี', controller.signal),
+              ])).flat()
+            : await fetchProvinceCourts(province, controller.signal)
+        if (current) setCourts([...new Map(found.map((court) => [court.id, court])).values()])
+      } catch (reason) {
+        if (current && !controller.signal.aborted) {
+          setError(reason instanceof Error ? reason.message : 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ')
+        }
+      } finally {
+        if (current) setLoading(false)
+      }
+    }
+
+    void loadCourts()
+    return () => {
+      current = false
+      controller.abort()
+    }
+  }, [province, me, retry])
+
+  const sortedCourts = [...courts].sort((a, b) => me ? distance(me, a) - distance(me, b) : a.name.localeCompare(b.name, 'th'))
 
   function locate() {
     if (!navigator.geolocation) return setStatus('เบราว์เซอร์นี้หาตำแหน่งไม่ได้ ลองเลือกจังหวัดแทน')
@@ -40,7 +68,7 @@ export default function App() {
       (p) => {
         setMe({ lat: p.coords.latitude, lng: p.coords.longitude })
         setProvince('ทั้งหมด')
-        setStatus('เรียงจากสนามที่ใกล้คุณที่สุดแล้ว')
+        setStatus('กำลังค้นหาสนามจริงใกล้คุณ…')
       },
       () => setStatus('หาตำแหน่งไม่ได้ อนุญาตการเข้าถึงตำแหน่ง หรือเลือกจังหวัดแทน'),
     )
@@ -48,13 +76,16 @@ export default function App() {
 
   function send(e: FormEvent) {
     e.preventDefault()
-    if (!text.trim()) return
-    setChats({ ...chats, [activeId]: [...(chats[activeId] ?? []), text.trim()] })
+    if (!text.trim() || !activeCourt) return
+    setChats((current) => ({
+      ...current,
+      [activeCourt.id]: [...(current[activeCourt.id] ?? []), text.trim()],
+    }))
     setText('')
   }
 
-  function openChat(id: number) {
-    setActiveId(id)
+  function openChat(court: Court) {
+    setActiveCourt(court)
     setInChat(true)
     window.scrollTo(0, 0)
   }
@@ -66,12 +97,12 @@ export default function App() {
         <Link className="btn" to="/login">เข้าสู่ระบบ</Link>
       </header>
 
-      {inChat ? (
+      {inChat && activeCourt ? (
         <section className="chat">
-          <h2>{active.name}</h2>
+          <h2>{activeCourt.name}</h2>
           <div className="messages" aria-live="polite">
-            {chats[activeId]?.length
-              ? chats[activeId].map((m, i) => <p key={i} className="bubble">{m}</p>)
+            {chats[activeCourt.id]?.length
+              ? chats[activeCourt.id].map((m, i) => <p key={i} className="bubble">{m}</p>)
               : <p className="muted">ยังไม่มีใครทัก ลองถามว่า “เย็นนี้มีใครไปบ้าง?”</p>}
           </div>
           <form onSubmit={send}>
@@ -82,26 +113,40 @@ export default function App() {
       ) : (
         <>
           <nav className="stories" aria-label="ห้องแชตสนาม">
-            {courts.map((c) => (
-              <button key={c.id} onClick={() => openChat(c.id)}>
+            {sortedCourts.map((c) => (
+              <button key={c.id} onClick={() => openChat(c)}>
                 <span className="ring">🏀</span>
-                <small>{c.name.replace('สนามตัวอย่าง ', '')}</small>
+                <small>{c.name}</small>
               </button>
             ))}
           </nav>
 
           <div className="filters">
             <button className="btn" onClick={locate}>ใกล้ฉัน</button>
-            <select aria-label="เลือกจังหวัด" value={province} onChange={(e) => setProvince(e.target.value)}>
+            <select
+              aria-label="เลือกจังหวัด"
+              value={province}
+              onChange={(e) => {
+                const value = e.target.value
+                if (value === 'ทั้งหมด' || value === 'นนทบุรี' || value === 'กรุงเทพฯ') setProvince(value)
+              }}
+            >
               <option>ทั้งหมด</option>
               <option>นนทบุรี</option>
               <option>กรุงเทพฯ</option>
             </select>
           </div>
           <p role="status" className="muted">{status}</p>
+          {loading && <p role="status" className="muted">กำลังค้นหาสนามบาสจาก OpenStreetMap…</p>}
+          {error && (
+            <p role="alert" className="status-error">
+              โหลดข้อมูลสนามไม่สำเร็จ: {error}{' '}
+              <button className="btn" onClick={() => setRetry((value) => value + 1)}>ลองอีกครั้ง</button>
+            </p>
+          )}
 
           <div className="feed">
-          {courts.map((c) => (
+          {sortedCourts.map((c) => (
             <article key={c.id} className="post">
               <header>
                 <span className="ring">🏀</span>
@@ -119,18 +164,25 @@ export default function App() {
                 >
                   {liked.includes(c.id) ? '♥' : '♡'}
                 </button>
-                <button onClick={() => openChat(c.id)}>💬 เข้าห้องแชต</button>
+                <button onClick={() => openChat(c)}>💬 เข้าห้องแชต</button>
               </div>
               <p>{c.info}</p>
+              <a className="map-link" href={`https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lng}#map=18/${c.lat}/${c.lng}`} target="_blank" rel="noreferrer">
+                ดูตำแหน่งบนแผนที่
+              </a>
             </article>
           ))}
+          {!loading && !error && sortedCourts.length === 0 && <p className="muted">ไม่พบข้อมูลสนามบาสในพื้นที่นี้</p>}
           </div>
+          <p className="attribution">
+            ข้อมูลแผนที่ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
+          </p>
         </>
       )}
 
       <nav className="tabs">
         <button aria-pressed={!inChat} onClick={() => setInChat(false)}>หน้าหลัก</button>
-        <button aria-pressed={inChat} onClick={() => setInChat(true)}>แชต</button>
+        <button aria-pressed={inChat} onClick={() => setInChat(Boolean(activeCourt))}>แชต</button>
         <Link to="/login">โปรไฟล์</Link>
       </nav>
     </main>

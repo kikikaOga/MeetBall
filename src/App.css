@@ -26,6 +26,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 
 .filters { display: flex; gap: 8px; }
 .muted, .post small { color: var(--muted); }
+.status-error { color: #ff8f9b; }
+.map-link, .attribution a { color: var(--blue); }
+.map-link { display: inline-block; margin: 0 0 12px; }
+.attribution { color: var(--muted); font-size: 12px; text-align: center; }
 
 .post { margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .post header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
