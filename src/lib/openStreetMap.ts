@@ -22,7 +22,10 @@ type OverpassElement = {
 
 type OverpassResponse = { elements?: OverpassElement[] }
 
-const OVERPASS_URL = 'https://overpass.kumi.systems/api/interpreter'
+const OVERPASS_URLS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+]
 const PROVINCE_NAMES: Record<Province, string> = {
   'กรุงเทพฯ': 'กรุงเทพมหานคร|Bangkok',
   นนทบุรี: 'นนทบุรี|Nonthaburi',
@@ -50,22 +53,35 @@ function parseElements(elements: OverpassElement[], province: string): Court[] {
 }
 
 async function queryOverpass(query: string, signal: AbortSignal): Promise<Court[]> {
-  const response = await fetch(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: new URLSearchParams({ data: query }),
-    signal,
-  })
+  const failures: string[] = []
+  for (const url of OVERPASS_URLS) {
+    const host = new URL(url).host
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: new URLSearchParams({ data: query }),
+        signal,
+      })
 
-  if (!response.ok) {
-    throw new Error(`OpenStreetMap ตอบกลับ ${response.status}`)
+      if (!response.ok) {
+        failures.push(`${host}: HTTP ${response.status}`)
+        continue
+      }
+
+      const result = await response.json() as OverpassResponse
+      if (!Array.isArray(result.elements)) {
+        failures.push(`${host}: ข้อมูลสนามไม่ถูกต้อง`)
+        continue
+      }
+      return parseElements(result.elements, '')
+    } catch (reason) {
+      if (signal.aborted) throw reason
+      failures.push(`${host}: ${reason instanceof Error ? reason.message : 'network error'}`)
+    }
   }
 
-  const result = await response.json() as OverpassResponse
-  if (!Array.isArray(result.elements)) {
-    throw new Error('ข้อมูลสนามจาก OpenStreetMap ไม่ถูกต้อง')
-  }
-  return parseElements(result.elements, '')
+  throw new Error(`โหลดข้อมูลสนามจาก OpenStreetMap ไม่สำเร็จ (${failures.join('; ')})`)
 }
 
 export async function fetchProvinceCourts(province: Province, signal: AbortSignal): Promise<Court[]> {

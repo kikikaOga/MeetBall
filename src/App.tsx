@@ -4,6 +4,8 @@ import CourtComments from './UI/app/CourtComments'
 import { fetchNearbyCourts, fetchProvinceCourts, type Court, type Position, type Province } from './lib/openStreetMap'
 import './App.css'
 
+const supportsGeolocation = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
+
 // ระยะทางเส้นตรง (กม.)
 function distance(a: Position, b: Position) {
   const r = Math.PI / 180
@@ -15,9 +17,14 @@ function distance(a: Position, b: Position) {
 export default function App() {
   const [province, setProvince] = useState<'ทั้งหมด' | Province>('ทั้งหมด')
   const [me, setMe] = useState<Position | null>(null)
+  const [locationReady, setLocationReady] = useState(!supportsGeolocation)
   const [courts, setCourts] = useState<Court[]>([])
   const [activeCourt, setActiveCourt] = useState<Court | null>(null)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(
+    supportsGeolocation
+      ? 'กำลังขอตำแหน่งเพื่อค้นหาสนามใกล้คุณ…'
+      : 'เบราว์เซอร์นี้หาตำแหน่งไม่ได้ กำลังแสดงผลการค้นหาทั่วไปแทน',
+  )
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [retry, setRetry] = useState(0)
@@ -27,13 +34,30 @@ export default function App() {
   const [liked, setLiked] = useState<string[]>([])
 
   useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setMe({ lat: position.coords.latitude, lng: position.coords.longitude })
+        setStatus('กำลังค้นหาสนามจริงใกล้คุณ…')
+        setLocationReady(true)
+      },
+      () => {
+        setStatus('เข้าถึงตำแหน่งไม่ได้ กำลังแสดงผลการค้นหาทั่วไปแทน')
+        setLocationReady(true)
+      },
+      { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 },
+    )
+  }, [])
+
+  useEffect(() => {
+    if (!locationReady) return
     const controller = new AbortController()
     let current = true
 
     async function loadCourts() {
       setLoading(true)
       setError('')
-      setStatus('')
+      if (me) setStatus('')
       try {
         const found = me && province === 'ทั้งหมด'
           ? await fetchNearbyCourts(me, controller.signal)
@@ -58,12 +82,15 @@ export default function App() {
       current = false
       controller.abort()
     }
-  }, [province, me, retry])
+  }, [province, me, locationReady, retry])
 
   const sortedCourts = [...courts].sort((a, b) => me ? distance(me, a) - distance(me, b) : a.name.localeCompare(b.name, 'th'))
 
   function locate() {
-    if (!navigator.geolocation) return setStatus('เบราว์เซอร์นี้หาตำแหน่งไม่ได้ ลองเลือกจังหวัดแทน')
+    if (!navigator.geolocation) {
+      setStatus('เบราว์เซอร์นี้หาตำแหน่งไม่ได้ ลองเลือกจังหวัดแทน')
+      return setLocationReady(true)
+    }
     setStatus('กำลังหาตำแหน่ง…')
     navigator.geolocation.getCurrentPosition(
       (p) => {
@@ -71,7 +98,11 @@ export default function App() {
         setProvince('ทั้งหมด')
         setStatus('กำลังค้นหาสนามจริงใกล้คุณ…')
       },
-      () => setStatus('หาตำแหน่งไม่ได้ อนุญาตการเข้าถึงตำแหน่ง หรือเลือกจังหวัดแทน'),
+      () => {
+        setStatus('หาตำแหน่งไม่ได้ อนุญาตการเข้าถึงตำแหน่ง หรือเลือกจังหวัดแทน')
+        setLocationReady(true)
+      },
+      { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 },
     )
   }
 
