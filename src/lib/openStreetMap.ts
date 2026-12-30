@@ -104,6 +104,7 @@ type OverpassElement = {
 type OverpassResponse = { elements?: OverpassElement[] }
 
 const OVERPASS_URLS = [
+  'https://overpass.openstreetmap.fr/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ]
