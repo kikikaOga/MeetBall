@@ -10,6 +10,8 @@ import {
   query,
   serverTimestamp,
   Timestamp,
+  updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore'
 import CourtComments from './UI/app/CourtComments'
@@ -24,6 +26,7 @@ type ChatRoom = {
   courtName: string
   lastMessage: string
   updatedAt: Timestamp
+  lastReadAt: Timestamp | null
 }
 
 type ChatMessage = {
@@ -37,6 +40,10 @@ type ChatMessage = {
 type ChatRoomsResult = { uid: string; rooms: ChatRoom[] }
 type ChatMessagesResult = { key: string; messages: ChatMessage[] }
 type ChatError = { key: string; message: string }
+type ChatUnreadResult = { uid: string; counts: Record<string, number> }
+type ChatUnreadErrors = { uid: string; errors: Record<string, string> }
+
+const EMPTY_CHAT_ROOMS: ChatRoom[] = []
 
 function getChatCollection(courtId: string) {
   if (!firestore) throw new Error('ยังไม่ได้ตั้งค่า Firebase Firestore')
@@ -79,8 +86,10 @@ export default function App() {
   const [retry, setRetry] = useState(0)
   const [chatRoomsResult, setChatRoomsResult] = useState<ChatRoomsResult | null>(null)
   const [chatMessagesResult, setChatMessagesResult] = useState<ChatMessagesResult | null>(null)
+  const [chatUnreadResult, setChatUnreadResult] = useState<ChatUnreadResult | null>(null)
   const [inboxErrorResult, setInboxErrorResult] = useState<ChatError | null>(null)
   const [messagesErrorResult, setMessagesErrorResult] = useState<ChatError | null>(null)
+  const [chatUnreadErrors, setChatUnreadErrors] = useState<ChatUnreadErrors | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [inChat, setInChat] = useState(false)
@@ -89,7 +98,10 @@ export default function App() {
   const userId = user?.uid ?? null
   const activeCourtId = activeCourt?.id ?? null
   const messageKey = userId && activeCourtId ? `${userId}:${activeCourtId}` : null
-  const chatRooms = userId && chatRoomsResult?.uid === userId ? chatRoomsResult.rooms : []
+  const chatRooms = userId && chatRoomsResult?.uid === userId
+    ? chatRoomsResult.rooms
+    : EMPTY_CHAT_ROOMS
+  const unreadCounts = userId && chatUnreadResult?.uid === userId ? chatUnreadResult.counts : {}
   const chatMessages = messageKey && chatMessagesResult?.key === messageKey
     ? chatMessagesResult.messages
     : []
@@ -97,6 +109,13 @@ export default function App() {
   const messagesError = messageKey && messagesErrorResult?.key === messageKey
     ? messagesErrorResult.message
     : ''
+  const unreadErrors = userId && chatUnreadErrors?.uid === userId
+    ? Object.values(chatUnreadErrors.errors)
+    : []
+  const unreadTotal = chatRooms.reduce(
+    (total, room) => total + (inChat && activeCourtId === room.courtId ? 0 : unreadCounts[room.courtId] ?? 0),
+    0,
+  )
   const chatLoading = Boolean(
     firestore && userId && chatRoomsResult?.uid !== userId && inboxErrorResult?.key !== userId,
   )
@@ -126,6 +145,7 @@ export default function App() {
               || typeof room.courtName !== 'string'
               || typeof room.lastMessage !== 'string'
               || !(room.updatedAt instanceof Timestamp)
+              || (room.lastReadAt !== undefined && !(room.lastReadAt instanceof Timestamp))
             ) {
               throw new Error('ข้อมูลห้องแชตใน Firestore ไม่ถูกต้อง')
             }
@@ -134,6 +154,7 @@ export default function App() {
               courtName: room.courtName,
               lastMessage: room.lastMessage,
               updatedAt: room.updatedAt,
+              lastReadAt: room.lastReadAt ?? null,
             }
           })
           setChatRoomsResult({ uid: userId, rooms })
@@ -150,6 +171,48 @@ export default function App() {
       },
     )
   }, [userId])
+
+  useEffect(() => {
+    if (!firestore || !userId) return
+    const unsubscribe = chatRooms.map((room) => {
+      const lastReadAt = room.lastReadAt ?? room.updatedAt
+      const unreadQuery = query(
+        getChatCollection(room.courtId),
+        where('createdAt', '>', lastReadAt),
+        orderBy('createdAt', 'asc'),
+      )
+      return onSnapshot(
+        unreadQuery,
+        (snapshot) => {
+          const count = snapshot.docs.reduce((total, messageDoc) => (
+            messageDoc.data().authorUid === userId ? total : total + 1
+          ), 0)
+          setChatUnreadResult((current) => ({
+            uid: userId,
+            counts: {
+              ...(current?.uid === userId ? current.counts : {}),
+              [room.courtId]: count,
+            },
+          }))
+          setChatUnreadErrors((current) => {
+            const errors = { ...(current?.uid === userId ? current.errors : {}) }
+            delete errors[room.courtId]
+            return { uid: userId, errors }
+          })
+        },
+        (reason) => {
+          setChatUnreadErrors((current) => ({
+            uid: userId,
+            errors: {
+              ...(current?.uid === userId ? current.errors : {}),
+              [room.courtId]: reason.message,
+            },
+          }))
+        },
+      )
+    })
+    return () => unsubscribe.forEach((stop) => stop())
+  }, [chatRooms, userId])
 
   useEffect(() => {
     if (!firestore || !userId || !activeCourtId || !messageKey) return
@@ -176,6 +239,21 @@ export default function App() {
               createdAt: message.createdAt,
             }
           })
+          const receivedNewMessage = snapshot.docChanges().some((change) => (
+            change.type === 'added'
+            && change.doc.data({ serverTimestamps: 'estimate' }).authorUid !== userId
+          ))
+          if (receivedNewMessage && chatRooms.some((room) => room.courtId === activeCourtId)) {
+            void updateDoc(
+              doc(getUserChatCollection(userId), encodeURIComponent(activeCourtId)),
+              { lastReadAt: serverTimestamp() },
+            ).catch((reason: unknown) => {
+              setMessagesErrorResult({
+                key: messageKey,
+                message: reason instanceof Error ? reason.message : 'อัปเดตสถานะอ่านข้อความไม่สำเร็จ',
+              })
+            })
+          }
           setChatMessagesResult({ key: messageKey, messages })
           setMessagesErrorResult(null)
         } catch (reason) {
@@ -189,7 +267,7 @@ export default function App() {
         setMessagesErrorResult({ key: messageKey, message: `โหลดข้อความไม่สำเร็จ: ${reason.message}` })
       },
     )
-  }, [activeCourtId, messageKey, userId])
+  }, [activeCourtId, chatRooms, messageKey, userId])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return
@@ -318,6 +396,7 @@ export default function App() {
         courtName: activeCourt.name,
         lastMessage: body,
         updatedAt: serverTimestamp(),
+        lastReadAt: serverTimestamp(),
       })
       await batch.commit()
       setText('')
@@ -332,6 +411,18 @@ export default function App() {
   }
 
   function openChat(court: Pick<Court, 'id' | 'name'>) {
+    const currentUser = firebaseAuth?.currentUser
+    if (firestore && currentUser && chatRooms.some((room) => room.courtId === court.id)) {
+      void updateDoc(
+        doc(getUserChatCollection(currentUser.uid), encodeURIComponent(court.id)),
+        { lastReadAt: serverTimestamp() },
+      ).catch((reason: unknown) => {
+        setMessagesErrorResult({
+          key: `${currentUser.uid}:${court.id}`,
+          message: reason instanceof Error ? reason.message : 'อัปเดตสถานะอ่านข้อความไม่สำเร็จ',
+        })
+      })
+    }
     setActiveCourt(court)
     setInChat(true)
     window.scrollTo(0, 0)
@@ -392,6 +483,11 @@ export default function App() {
             <>
               {chatLoading && <p className="muted">กำลังโหลดห้องแชต…</p>}
               {inboxError && <p role="alert" className="status-error">{inboxError}</p>}
+              {unreadErrors.map((message, index) => (
+                <p key={`${index}:${message}`} role="alert" className="status-error">
+                  โหลดจำนวนข้อความที่ยังไม่อ่านไม่สำเร็จ: {message}
+                </p>
+              ))}
               {!chatLoading && !inboxError && chatRooms.length === 0 && (
                 <p className="inbox-empty">ไม่เคยไปเล่นไหนเลย
 
@@ -409,6 +505,11 @@ export default function App() {
                       <strong>{room.courtName}</strong>
                       <small>{room.lastMessage}</small>
                     </span>
+                    {(unreadCounts[room.courtId] ?? 0) > 0 && (
+                      <span className="notification-badge" aria-label={`${unreadCounts[room.courtId]} ข้อความยังไม่อ่าน`}>
+                        {unreadCounts[room.courtId] > 99 ? '99+' : unreadCounts[room.courtId]}
+                      </span>
+                    )}
                     <time>{room.updatedAt.toDate().toLocaleDateString('th-TH')}</time>
                   </button>
                 ))}
@@ -536,7 +637,14 @@ export default function App() {
         <button aria-pressed={inChat} onClick={() => {
           setActiveCourt(null)
           setInChat(true)
-        }}>แชต</button>
+        }}>
+          แชต
+          {unreadTotal > 0 && (
+            <span className="notification-badge" aria-label={`${unreadTotal} ข้อความยังไม่อ่าน`}>
+              {unreadTotal > 99 ? '99+' : unreadTotal}
+            </span>
+          )}
+        </button>
         <Link to="/login">โปรไฟล์</Link>
       </nav>
     </main>

@@ -44,21 +44,36 @@ service cloud.firestore {
     }
 
     match /users/{uid}/courtChats/{courtId} {
+      function validRoomData() {
+        return request.resource.data.keys().hasAll(['courtId', 'courtName', 'lastMessage', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['courtId', 'courtName', 'lastMessage', 'updatedAt', 'lastReadAt'])
+          && request.resource.data.courtId is string
+          && request.resource.data.courtId.size() > 0
+          && request.resource.data.courtId.size() <= 200
+          && request.resource.data.courtName is string
+          && request.resource.data.courtName.size() > 0
+          && request.resource.data.courtName.size() <= 200
+          && request.resource.data.lastMessage is string
+          && request.resource.data.lastMessage.size() > 0
+          && request.resource.data.lastMessage.size() <= 1000
+          && (
+            !('lastReadAt' in request.resource.data)
+            || request.resource.data.lastReadAt == request.time
+          );
+      }
+
       allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null
+      allow create: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.keys().hasAll(['courtId', 'courtName', 'lastMessage', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(['courtId', 'courtName', 'lastMessage', 'updatedAt'])
-        && request.resource.data.courtId is string
-        && request.resource.data.courtId.size() > 0
-        && request.resource.data.courtId.size() <= 200
-        && request.resource.data.courtName is string
-        && request.resource.data.courtName.size() > 0
-        && request.resource.data.courtName.size() <= 200
-        && request.resource.data.lastMessage is string
-        && request.resource.data.lastMessage.size() > 0
-        && request.resource.data.lastMessage.size() <= 1000
+        && validRoomData()
         && request.resource.data.updatedAt == request.time;
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && validRoomData()
+        && (
+          request.resource.data.updatedAt == request.time
+          || request.resource.data.updatedAt == resource.data.updatedAt
+        );
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
   }
