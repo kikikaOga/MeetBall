@@ -93,6 +93,7 @@ export default function App() {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [inChat, setInChat] = useState(false)
+  const [inDonate, setInDonate] = useState(false)
   const [liked, setLiked] = useState<string[]>([])
   const provincePickerRef = useRef<HTMLDivElement>(null)
   const userId = user?.uid ?? null
@@ -425,6 +426,7 @@ export default function App() {
     }
     setActiveCourt(court)
     setInChat(true)
+    setInDonate(false)
     window.scrollTo(0, 0)
   }
 
@@ -432,10 +434,19 @@ export default function App() {
     <main className="page app">
       <header className="top">
         <h1>ชู้ตไหนดี</h1>
-        {authState === 'signed-out' && <Link className="btn" to="/login">เข้าสู่ระบบ</Link>}
+        <Link className="btn" to="/login">
+          {authState === 'signed-out' ? 'เข้าสู่ระบบ' : 'โปรไฟล์'}
+        </Link>
       </header>
 
-      {inChat && activeCourt ? (
+      {inDonate ? (
+        <section className="donate">
+          <span className="donate-icon" aria-hidden="true">💛</span>
+          <h2>Donate ให้ MeetBall</h2>
+          <p>ขอบคุณที่อยากสนับสนุนการพัฒนา MeetBall</p>
+          <p className="muted">กำลังเตรียมช่องทางบริจาค ขณะนี้ยังไม่สามารถทำรายการบริจาคจากหน้านี้ได้</p>
+        </section>
+      ) : inChat && activeCourt ? (
         <section className="chat">
           <header className="chat-header">
             <button type="button" onClick={() => setActiveCourt(null)} aria-label="กลับไปยังรายการแชต">←</button>
@@ -633,9 +644,14 @@ export default function App() {
       )}
 
       <nav className="tabs">
-        <button aria-pressed={!inChat} onClick={() => setInChat(false)}>หน้าหลัก</button>
+        <button aria-pressed={!inChat && !inDonate} onClick={() => {
+          setActiveCourt(null)
+          setInChat(false)
+          setInDonate(false)
+        }}>หน้าหลัก</button>
         <button aria-pressed={inChat} onClick={() => {
           setActiveCourt(null)
+          setInDonate(false)
           setInChat(true)
         }}>
           แชต
@@ -645,7 +661,11 @@ export default function App() {
             </span>
           )}
         </button>
-        <Link to="/login">โปรไฟล์</Link>
+        <button aria-pressed={inDonate} onClick={() => {
+          setActiveCourt(null)
+          setInChat(false)
+          setInDonate(true)
+        }}>Donate</button>
       </nav>
     </main>
   )
