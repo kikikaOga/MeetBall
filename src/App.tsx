@@ -102,6 +102,9 @@ export default function App() {
   const chatRooms = userId && chatRoomsResult?.uid === userId
     ? chatRoomsResult.rooms
     : EMPTY_CHAT_ROOMS
+  const hasActiveChatRoom = Boolean(
+    activeCourtId && chatRooms.some((room) => room.courtId === activeCourtId),
+  )
   const unreadCounts = userId && chatUnreadResult?.uid === userId ? chatUnreadResult.counts : {}
   const chatMessages = messageKey && chatMessagesResult?.key === messageKey
     ? chatMessagesResult.messages
@@ -244,7 +247,7 @@ export default function App() {
             change.type === 'added'
             && change.doc.data({ serverTimestamps: 'estimate' }).authorUid !== userId
           ))
-          if (receivedNewMessage && chatRooms.some((room) => room.courtId === activeCourtId)) {
+          if (receivedNewMessage && hasActiveChatRoom) {
             void updateDoc(
               doc(getUserChatCollection(userId), encodeURIComponent(activeCourtId)),
               { lastReadAt: serverTimestamp() },
@@ -268,7 +271,7 @@ export default function App() {
         setMessagesErrorResult({ key: messageKey, message: `โหลดข้อความไม่สำเร็จ: ${reason.message}` })
       },
     )
-  }, [activeCourtId, chatRooms, messageKey, userId])
+  }, [activeCourtId, hasActiveChatRoom, messageKey, userId])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return
