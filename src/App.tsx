@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import CourtComments from './UI/app/CourtComments'
-import { fetchNearbyCourts, fetchProvinceCourts, type Court, type Position, type Province } from './lib/openStreetMap'
+import { fetchNearbyCourts, fetchProvinceCourts, PROVINCES, type Court, type Position, type Province } from './lib/openStreetMap'
 import './App.css'
 
 const supportsGeolocation = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
@@ -15,7 +15,7 @@ function distance(a: Position, b: Position) {
 }
 
 export default function App() {
-  const [province, setProvince] = useState<'ทั้งหมด' | Province>('ทั้งหมด')
+  const [province, setProvince] = useState<Province | null>(null)
   const [me, setMe] = useState<Position | null>(null)
   const [locationReady, setLocationReady] = useState(!supportsGeolocation)
   const [courts, setCourts] = useState<Court[]>([])
@@ -50,23 +50,24 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!locationReady) return
+    if (!locationReady && province === null) return
     const controller = new AbortController()
     let current = true
 
     async function loadCourts() {
       setLoading(true)
       setError('')
+      setCourts([])
       if (me) setStatus('')
       try {
-        const found = me && province === 'ทั้งหมด'
-          ? await fetchNearbyCourts(me, controller.signal)
-          : province === 'ทั้งหมด'
-            ? (await Promise.all([
+        const found = province
+          ? await fetchProvinceCourts(province, controller.signal)
+          : me
+            ? await fetchNearbyCourts(me, controller.signal)
+            : (await Promise.all([
                 fetchProvinceCourts('กรุงเทพฯ', controller.signal),
                 fetchProvinceCourts('นนทบุรี', controller.signal),
               ])).flat()
-            : await fetchProvinceCourts(province, controller.signal)
         if (current) setCourts([...new Map(found.map((court) => [court.id, court])).values()])
       } catch (reason) {
         if (current && !controller.signal.aborted) {
@@ -95,8 +96,9 @@ export default function App() {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setMe({ lat: p.coords.latitude, lng: p.coords.longitude })
-        setProvince('ทั้งหมด')
+        setProvince(null)
         setStatus('กำลังค้นหาสนามจริงใกล้คุณ…')
+        setLocationReady(true)
       },
       () => {
         setStatus('หาตำแหน่งไม่ได้ อนุญาตการเข้าถึงตำแหน่ง หรือเลือกจังหวัดแทน')
@@ -154,18 +156,27 @@ export default function App() {
           </nav>
 
           <div className="filters">
-            <button className="btn" onClick={locate}>ใกล้ฉัน</button>
+            <button className="btn" aria-pressed={province === null} onClick={locate}>ใกล้ฉัน</button>
             <select
               aria-label="เลือกจังหวัด"
-              value={province}
+              value={province ?? ''}
               onChange={(e) => {
                 const value = e.target.value
-                if (value === 'ทั้งหมด' || value === 'นนทบุรี' || value === 'กรุงเทพฯ') setProvince(value)
+                if (value === '') {
+                  setProvince(null)
+                  if (me) setStatus('')
+                  else locate()
+                  return
+                }
+                const selectedProvince = PROVINCES.find((option) => option === value)
+                if (selectedProvince) {
+                  setProvince(selectedProvince)
+                  setStatus('')
+                }
               }}
             >
-              <option>ทั้งหมด</option>
-              <option>นนทบุรี</option>
-              <option>กรุงเทพฯ</option>
+              <option value="">ใกล้ฉัน</option>
+              {PROVINCES.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </div>
           <p role="status" className="muted">{status}</p>

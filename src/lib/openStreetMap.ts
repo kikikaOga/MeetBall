@@ -1,4 +1,85 @@
-export type Province = 'กรุงเทพฯ' | 'นนทบุรี'
+const PROVINCE_NAMES = {
+  'กรุงเทพฯ': 'กรุงเทพมหานคร|Bangkok',
+  กระบี่: 'กระบี่|Krabi',
+  กาญจนบุรี: 'กาญจนบุรี|Kanchanaburi',
+  กาฬสินธุ์: 'กาฬสินธุ์|Kalasin',
+  กำแพงเพชร: 'กำแพงเพชร|Kamphaeng Phet',
+  ขอนแก่น: 'ขอนแก่น|Khon Kaen',
+  จันทบุรี: 'จันทบุรี|Chanthaburi',
+  ฉะเชิงเทรา: 'ฉะเชิงเทรา|Chachoengsao',
+  ชลบุรี: 'ชลบุรี|Chon Buri|Chonburi',
+  ชัยนาท: 'ชัยนาท|Chai Nat',
+  ชัยภูมิ: 'ชัยภูมิ|Chaiyaphum',
+  ชุมพร: 'ชุมพร|Chumphon',
+  เชียงราย: 'เชียงราย|Chiang Rai',
+  เชียงใหม่: 'เชียงใหม่|Chiang Mai',
+  ตรัง: 'ตรัง|Trang',
+  ตราด: 'ตราด|Trat',
+  ตาก: 'ตาก|Tak',
+  นครนายก: 'นครนายก|Nakhon Nayok',
+  นครปฐม: 'นครปฐม|Nakhon Pathom',
+  นครพนม: 'นครพนม|Nakhon Phanom',
+  นครราชสีมา: 'นครราชสีมา|Nakhon Ratchasima|Korat',
+  นครศรีธรรมราช: 'นครศรีธรรมราช|Nakhon Si Thammarat',
+  นครสวรรค์: 'นครสวรรค์|Nakhon Sawan',
+  นนทบุรี: 'นนทบุรี|Nonthaburi',
+  นราธิวาส: 'นราธิวาส|Narathiwat',
+  น่าน: 'น่าน|Nan',
+  บึงกาฬ: 'บึงกาฬ|Bueng Kan',
+  บุรีรัมย์: 'บุรีรัมย์|Buri Ram|Buriram',
+  ปทุมธานี: 'ปทุมธานี|Pathum Thani',
+  ประจวบคีรีขันธ์: 'ประจวบคีรีขันธ์|Prachuap Khiri Khan',
+  ปราจีนบุรี: 'ปราจีนบุรี|Prachin Buri',
+  ปัตตานี: 'ปัตตานี|Pattani',
+  พระนครศรีอยุธยา: 'พระนครศรีอยุธยา|Phra Nakhon Si Ayutthaya|Ayutthaya',
+  พะเยา: 'พะเยา|Phayao',
+  พังงา: 'พังงา|Phang Nga',
+  พัทลุง: 'พัทลุง|Phatthalung',
+  พิจิตร: 'พิจิตร|Phichit',
+  พิษณุโลก: 'พิษณุโลก|Phitsanulok',
+  เพชรบุรี: 'เพชรบุรี|Phetchaburi',
+  เพชรบูรณ์: 'เพชรบูรณ์|Phetchabun',
+  แพร่: 'แพร่|Phrae',
+  ภูเก็ต: 'ภูเก็ต|Phuket',
+  มหาสารคาม: 'มหาสารคาม|Maha Sarakham',
+  มุกดาหาร: 'มุกดาหาร|Mukdahan',
+  แม่ฮ่องสอน: 'แม่ฮ่องสอน|Mae Hong Son',
+  ยโสธร: 'ยโสธร|Yasothon',
+  ยะลา: 'ยะลา|Yala',
+  ร้อยเอ็ด: 'ร้อยเอ็ด|Roi Et',
+  ระนอง: 'ระนอง|Ranong',
+  ระยอง: 'ระยอง|Rayong',
+  ราชบุรี: 'ราชบุรี|Ratchaburi',
+  ลพบุรี: 'ลพบุรี|Lop Buri|Lopburi',
+  ลำปาง: 'ลำปาง|Lampang',
+  ลำพูน: 'ลำพูน|Lamphun',
+  เลย: 'เลย|Loei',
+  ศรีสะเกษ: 'ศรีสะเกษ|Si Sa Ket|Sisaket',
+  สกลนคร: 'สกลนคร|Sakon Nakhon',
+  สงขลา: 'สงขลา|Songkhla',
+  สตูล: 'สตูล|Satun',
+  สมุทรปราการ: 'สมุทรปราการ|Samut Prakan',
+  สมุทรสงคราม: 'สมุทรสงคราม|Samut Songkhram',
+  สมุทรสาคร: 'สมุทรสาคร|Samut Sakhon',
+  สระแก้ว: 'สระแก้ว|Sa Kaeo',
+  สระบุรี: 'สระบุรี|Saraburi',
+  สิงห์บุรี: 'สิงห์บุรี|Sing Buri',
+  สุโขทัย: 'สุโขทัย|Sukhothai',
+  สุพรรณบุรี: 'สุพรรณบุรี|Suphan Buri',
+  สุราษฎร์ธานี: 'สุราษฎร์ธานี|Surat Thani',
+  สุรินทร์: 'สุรินทร์|Surin',
+  หนองคาย: 'หนองคาย|Nong Khai',
+  หนองบัวลำภู: 'หนองบัวลำภู|Nong Bua Lam Phu',
+  อ่างทอง: 'อ่างทอง|Ang Thong',
+  อุดรธานี: 'อุดรธานี|Udon Thani',
+  อุทัยธานี: 'อุทัยธานี|Uthai Thani',
+  อุตรดิตถ์: 'อุตรดิตถ์|Uttaradit',
+  อุบลราชธานี: 'อุบลราชธานี|Ubon Ratchathani',
+  อำนาจเจริญ: 'อำนาจเจริญ|Amnat Charoen',
+} as const
+
+export type Province = keyof typeof PROVINCE_NAMES
+export const PROVINCES = Object.keys(PROVINCE_NAMES) as Province[]
 
 export type Court = {
   id: string
@@ -26,10 +107,6 @@ const OVERPASS_URLS = [
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ]
-const PROVINCE_NAMES: Record<Province, string> = {
-  'กรุงเทพฯ': 'กรุงเทพมหานคร|Bangkok',
-  นนทบุรี: 'นนทบุรี|Nonthaburi',
-}
 
 function parseElements(elements: OverpassElement[], province: string): Court[] {
   return elements.flatMap((element) => {
@@ -88,7 +165,11 @@ export async function fetchProvinceCourts(province: Province, signal: AbortSigna
   const areaName = PROVINCE_NAMES[province]
   const query = `
     [out:json][timeout:25];
-    area["admin_level"="4"]["name"~"^(${areaName})$"]->.province;
+    (
+      area["admin_level"="4"]["name"~"(${areaName})",i];
+      area["admin_level"="4"]["name:th"~"(${areaName})",i];
+      area["admin_level"="4"]["name:en"~"(${areaName})",i];
+    )->.province;
     (
       nwr["sport"~"(^|;)basketball(;|$)"](area.province);
       nwr["basketball"~"^(yes|hoop)$"](area.province);
