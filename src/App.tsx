@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import CourtComments from './UI/app/CourtComments'
-import { fetchNearbyCourts, fetchProvinceCourts, PROVINCES, type Court, type Position, type Province } from './lib/openStreetMap'
+import { fetchNearbyCourts, fetchProvinceCourts, filterProvinces, type Court, type Position, type Province } from './lib/openStreetMap'
 import './App.css'
 
 const supportsGeolocation = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
@@ -16,6 +16,9 @@ function distance(a: Position, b: Position) {
 
 export default function App() {
   const [province, setProvince] = useState<Province | null>(null)
+  const [provinceSearch, setProvinceSearch] = useState('')
+  const [provinceListOpen, setProvinceListOpen] = useState(false)
+  const [activeProvinceIndex, setActiveProvinceIndex] = useState(-1)
   const [me, setMe] = useState<Position | null>(null)
   const [locationReady, setLocationReady] = useState(!supportsGeolocation)
   const [courts, setCourts] = useState<Court[]>([])
@@ -32,6 +35,7 @@ export default function App() {
   const [text, setText] = useState('')
   const [inChat, setInChat] = useState(false)
   const [liked, setLiked] = useState<string[]>([])
+  const provincePickerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return
@@ -85,10 +89,32 @@ export default function App() {
     }
   }, [province, me, locationReady, retry])
 
+  useEffect(() => {
+    function closeProvinceList(event: PointerEvent) {
+      if (event.target instanceof Node && !provincePickerRef.current?.contains(event.target)) {
+        setProvinceListOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', closeProvinceList)
+    return () => document.removeEventListener('pointerdown', closeProvinceList)
+  }, [])
+
   const sortedCourts = [...courts].sort((a, b) => me ? distance(me, a) - distance(me, b) : a.name.localeCompare(b.name, 'th'))
+  const matchingProvinces = filterProvinces(provinceSearch)
+
+  function chooseProvince(selectedProvince: Province) {
+    setProvince(selectedProvince)
+    setProvinceSearch('')
+    setProvinceListOpen(false)
+    setActiveProvinceIndex(-1)
+    setStatus('')
+  }
 
   function locate() {
     setProvince(null)
+    setProvinceSearch('')
+    setProvinceListOpen(false)
     if (!navigator.geolocation) {
       setStatus('เบราว์เซอร์นี้หาตำแหน่งไม่ได้ ลองเลือกจังหวัดแทน')
       return setLocationReady(true)
@@ -158,27 +184,71 @@ export default function App() {
 
           <div className="filters">
             <button className="btn" aria-pressed={province === null} onClick={locate}>ใกล้ฉัน</button>
-            <select
-              aria-label="เลือกจังหวัด"
-              value={province ?? ''}
-              onChange={(e) => {
-                const value = e.target.value
-                if (value === '') {
-                  setProvince(null)
-                  if (me) setStatus('')
-                  else locate()
-                  return
+            <div className="province-picker" ref={provincePickerRef}>
+              <input
+                type="search"
+                role="combobox"
+                aria-label="ค้นหาจังหวัด"
+                aria-haspopup="listbox"
+                aria-autocomplete="list"
+                aria-expanded={provinceListOpen}
+                aria-controls={provinceListOpen ? 'province-options' : undefined}
+                aria-activedescendant={
+                  provinceListOpen && matchingProvinces[activeProvinceIndex]
+                    ? `province-option-${activeProvinceIndex}`
+                    : undefined
                 }
-                const selectedProvince = PROVINCES.find((option) => option === value)
-                if (selectedProvince) {
-                  setProvince(selectedProvince)
-                  setStatus('')
-                }
-              }}
-            >
-              <option value="">ใกล้ฉัน</option>
-              {PROVINCES.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
+                placeholder={province ? `ค้นหาจังหวัด (เลือกอยู่: ${province})` : 'ค้นหาหรือเลือกจังหวัด'}
+                value={provinceSearch}
+                onFocus={() => {
+                  setProvinceListOpen(true)
+                  setActiveProvinceIndex(-1)
+                }}
+                onChange={(e) => {
+                  setProvinceSearch(e.target.value)
+                  setProvinceListOpen(true)
+                  setActiveProvinceIndex(0)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && matchingProvinces.length > 0) {
+                    e.preventDefault()
+                    setProvinceListOpen(true)
+                    setActiveProvinceIndex((index) => Math.min(index + 1, matchingProvinces.length - 1))
+                  } else if (e.key === 'ArrowUp' && matchingProvinces.length > 0) {
+                    e.preventDefault()
+                    setProvinceListOpen(true)
+                    setActiveProvinceIndex((index) => (
+                      index <= 0 ? matchingProvinces.length - 1 : index - 1
+                    ))
+                  } else if (e.key === 'Enter' && matchingProvinces.length > 0) {
+                    e.preventDefault()
+                    chooseProvince(matchingProvinces[activeProvinceIndex] ?? matchingProvinces[0])
+                  } else if (e.key === 'Escape') {
+                    setProvinceListOpen(false)
+                  }
+                }}
+              />
+              {provinceListOpen && (
+                <div className="province-options" id="province-options" role="listbox" aria-label="จังหวัด">
+                  {matchingProvinces.length > 0
+                    ? matchingProvinces.map((option, index) => (
+                        <button
+                          key={option}
+                          id={`province-option-${index}`}
+                          type="button"
+                          role="option"
+                          aria-selected={province === option}
+                          data-active={activeProvinceIndex === index}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => chooseProvince(option)}
+                        >
+                          {option}
+                        </button>
+                      ))
+                    : <p className="province-empty">ไม่พบจังหวัดที่ค้นหา</p>}
+                </div>
+              )}
+            </div>
           </div>
           <p role="status" className="muted">{status}</p>
           {loading && <p role="status" className="muted">กำลังค้นหาสนามบาสจาก OpenStreetMap…</p>}

@@ -81,6 +81,14 @@ const PROVINCE_NAMES = {
 export type Province = keyof typeof PROVINCE_NAMES
 export const PROVINCES = Object.keys(PROVINCE_NAMES) as Province[]
 
+export function filterProvinces(search: string): Province[] {
+  const normalizedSearch = search.trim().toLocaleLowerCase()
+  if (!normalizedSearch) return PROVINCES
+  return PROVINCES.filter((province) => (
+    `${province} ${PROVINCE_NAMES[province]}`.toLocaleLowerCase().includes(normalizedSearch)
+  ))
+}
+
 export type Court = {
   id: string
   name: string

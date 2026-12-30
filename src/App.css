@@ -168,9 +168,53 @@ html body #root {
   gap: 8px;
 }
 
-.filters select {
+.province-picker {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+
+.province-picker input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.province-options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: min(45vh, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+.province-options button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 3px;
+  text-align: left;
+}
+
+.province-options button[data-active='true'],
+.province-options button:hover {
+  background: #272d42;
+}
+
+.province-options button[aria-selected='true'] {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.province-empty {
+  margin: 4px 8px;
+  color: var(--muted);
 }
 
 .muted,
