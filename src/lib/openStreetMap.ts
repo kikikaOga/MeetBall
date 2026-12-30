@@ -22,7 +22,7 @@ type OverpassElement = {
 
 type OverpassResponse = { elements?: OverpassElement[] }
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter'
+const OVERPASS_URL = 'https://overpass.kumi.systems/api/interpreter'
 const PROVINCE_NAMES: Record<Province, string> = {
   'กรุงเทพฯ': 'กรุงเทพมหานคร|Bangkok',
   นนทบุรี: 'นนทบุรี|Nonthaburi',
