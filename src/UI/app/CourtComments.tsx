@@ -1,0 +1,189 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { onAuthStateChanged } from 'firebase/auth'
+import { createCourtComment, listCourtComments, replyToCourtComment, type ListCourtCommentsData } from '@dataconnect/generated'
+import { dataConnect, firebaseAuth } from '../../lib/firebase'
+
+type CourtComment = ListCourtCommentsData['courtComments'][number]
+
+async function fetchCourtComments(courtId: string) {
+  if (!dataConnect) throw new Error('ยังไม่ได้ตั้งค่า Firebase Data Connect')
+  const { data } = await listCourtComments(dataConnect, { courtId })
+  return data.courtComments
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+function CommentItem({
+  comment,
+  comments,
+  ownCommentIds,
+  canReply,
+  onReply,
+}: {
+  comment: CourtComment
+  comments: CourtComment[]
+  ownCommentIds: string[]
+  canReply: boolean
+  onReply: (comment: CourtComment) => void
+}) {
+  const replies = comments
+    .filter((item) => item.parentId === comment.id)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+
+  return (
+    <article className={comment.parentId ? 'comment comment-reply' : 'comment'}>
+      <header>
+        <strong>{ownCommentIds.includes(comment.id) ? 'คุณ' : 'สมาชิก'}</strong>
+        <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
+      </header>
+      <p>{comment.body}</p>
+      {canReply
+        ? <button className="reply-button" onClick={() => onReply(comment)}>ตอบกลับ</button>
+        : <Link className="reply-button" to="/login">เข้าสู่ระบบเพื่อตอบกลับ</Link>}
+      {replies.map((reply) => (
+        <CommentItem
+          key={reply.id}
+          comment={reply}
+          comments={comments}
+          ownCommentIds={ownCommentIds}
+          canReply={canReply}
+          onReply={onReply}
+        />
+      ))}
+    </article>
+  )
+}
+
+export default function CourtComments({ courtId }: { courtId: string }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <section className="court-comments">
+      <button
+        className="comments-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        💬 ถาม-ตอบเกี่ยวกับสนาม
+      </button>
+      {open && <CommentsPanel courtId={courtId} />}
+    </section>
+  )
+}
+
+function CommentsPanel({ courtId }: { courtId: string }) {
+  const [comments, setComments] = useState<CourtComment[]>([])
+  const [ownCommentIds, setOwnCommentIds] = useState<string[]>([])
+  const [userId, setUserId] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [replyTo, setReplyTo] = useState<CourtComment | null>(null)
+  const [loading, setLoading] = useState(Boolean(dataConnect))
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void fetchCourtComments(courtId).then((results) => {
+      if (active) setComments(results)
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : 'โหลดคอมเมนต์ไม่สำเร็จ')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [courtId])
+
+  useEffect(() => {
+    if (!firebaseAuth) return
+    return onAuthStateChanged(firebaseAuth, (currentUser) => setUserId(currentUser?.uid ?? null))
+  }, [])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const body = draft.trim()
+    if (!dataConnect || !userId || !body) return
+
+    setSubmitting(true)
+    setError('')
+    try {
+      const parentId = replyTo?.id ?? null
+      const { data } = replyTo
+        ? await replyToCourtComment(dataConnect, { courtId, parentId: replyTo.id, body })
+        : await createCourtComment(dataConnect, { courtId, body })
+      const id = data.courtComment_insert.id
+      const comment: CourtComment = {
+        id,
+        courtId,
+        parentId,
+        body,
+        createdAt: new Date().toISOString(),
+      }
+      setComments((current) => [comment, ...current])
+      setOwnCommentIds((current) => [...current, id])
+      setDraft('')
+      setReplyTo(null)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ส่งคอมเมนต์ไม่สำเร็จ')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const rootComments = comments
+    .filter((comment) => !comment.parentId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+  return (
+    <div className="comments-panel">
+      {!dataConnect && <p role="alert" className="status-error">ยังไม่ได้ตั้งค่า Firebase Data Connect</p>}
+      {error && <p role="alert" className="status-error">{error}</p>}
+      {loading ? (
+        <p className="muted">กำลังโหลดคอมเมนต์…</p>
+      ) : (
+        <>
+          {rootComments.length === 0 && <p className="muted">ยังไม่มีคำถามหรือความคิดเห็น เป็นคนแรกที่ถามได้เลย</p>}
+          <div className="comment-list">
+            {rootComments.map((comment) => (
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                comments={comments}
+                ownCommentIds={ownCommentIds}
+                canReply={Boolean(userId)}
+                onReply={setReplyTo}
+              />
+            ))}
+          </div>
+          {userId ? (
+            <form className="comments-form" onSubmit={submit}>
+              {replyTo && (
+                <p className="replying-to">
+                  กำลังตอบกลับ {ownCommentIds.includes(replyTo.id) ? 'คุณ' : 'สมาชิก'}
+                  <button type="button" onClick={() => setReplyTo(null)}>ยกเลิก</button>
+                </p>
+              )}
+              <textarea
+                aria-label="เขียนคอมเมนต์หรือคำตอบ"
+                placeholder="ถามหรือแชร์ข้อมูล เช่น สนามเปิดกี่โมง มีค่าเข้าหรือไม่"
+                maxLength={1000}
+                required
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <button className="btn" disabled={submitting || !draft.trim()}>
+                {submitting ? 'กำลังส่ง…' : replyTo ? 'ส่งคำตอบ' : 'ส่งคอมเมนต์'}
+              </button>
+            </form>
+          ) : (
+            <p className="muted">ต้อง <Link to="/login">เข้าสู่ระบบ</Link> ก่อนจึงจะคอมเมนต์หรือตอบกลับได้</p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

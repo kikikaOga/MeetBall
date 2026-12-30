@@ -2,11 +2,19 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## Supabase
+## Firebase Authentication and SQL Connect
 
-Copy `.env.example` to `.env.local` and set your Supabase project URL and publishable key. The login and registration pages use Supabase Auth for email/password and Google or Facebook sign-in. Enable the OAuth providers and configure the redirect URL (`http://localhost:5173` for local development) in your Supabase project.
+Copy `.env.example` to `.env.local` and add the Firebase web app config from **Project settings → General → Your apps**. Enable **Email/Password** in **Authentication → Sign-in method**.
 
-For older setups, `VITE_SUPABASE_ANON_KEY` is also accepted as a fallback. Never put a Supabase service-role key in a `VITE_` variable.
+The local setup uses the Firebase Auth and SQL Connect emulators. Start them with:
+
+```bash
+npx --yes firebase-tools@latest emulators:start --only auth,dataconnect
+```
+
+In another terminal, run `npm run dev`. The local env example enables emulator connections; do not enable that flag in production. The schema and operations are in `dataconnect/schema/schema.gql` and `dataconnect/example/queries.gql`. After changing them, run `npx --yes firebase-tools@latest dataconnect:compile --project meetball-76d57` to validate and regenerate the SDK.
+
+Production SQL Connect requires a deployed Cloud SQL for PostgreSQL instance and may incur costs. Review Firebase billing and deployment settings before deploying it.
 
 Currently, two official plugins are available:
 

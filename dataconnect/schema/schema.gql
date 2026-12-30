@@ -1,0 +1,49 @@
+type User @table {
+  username: String!
+  bio: String!
+  avatarUrl: String
+  currentLatitude: Float
+  currentLongitude: Float
+}
+
+type Ball @table {
+  creator: User!
+  title: String!
+  location: Any! # GeoPoint is handled via Any or specific extensions in Data Connect
+  startTime: Timestamp!
+  endTime: Timestamp!
+  description: String
+  categoryTag: String
+}
+
+type Attendee @table {
+  ball: Ball!
+  user: User!
+  joinedAt: Timestamp!
+  rsvpStatus: String
+}
+
+type Message @table {
+  ball: Ball!
+  sender: User!
+  content: String!
+  timestamp: Timestamp!
+}
+
+type Rating @table {
+  ball: Ball!
+  rater: User!
+  ratedUser: User!
+  score: Int!
+  feedbackText: String
+}
+
+type CourtComment @table {
+  id: UUID! @default(expr: "uuidV4()")
+  courtId: String! @index
+  authorUid: String!
+  parent: CourtComment @ref(fields: "parentId", references: "id")
+  parentId: UUID
+  body: String! @col(dataType: "varchar(1000)")
+  createdAt: Timestamp! @default(expr: "request.time")
+}

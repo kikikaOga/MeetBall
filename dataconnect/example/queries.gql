@@ -1,0 +1,41 @@
+query ListCourtComments($courtId: String!) @auth(level: PUBLIC, insecureReason: "Court comments are public.") {
+  courtComments(
+    where: { courtId: { eq: $courtId } }
+    orderBy: [{ createdAt: DESC }]
+    limit: 500
+  ) {
+    id
+    courtId
+    parentId
+    body
+    createdAt
+  }
+}
+
+mutation CreateCourtComment($courtId: String!, $body: String!) @auth(level: USER) {
+  courtComment_insert(data: {
+    courtId: $courtId
+    authorUid_expr: "auth.uid"
+    body: $body
+    createdAt_expr: "request.time"
+  })
+}
+
+mutation ReplyToCourtComment($courtId: String!, $parentId: UUID!, $body: String!)
+  @auth(level: USER)
+  @transaction {
+  query @redact {
+    courtComment(id: $parentId)
+      @check(expr: "this != null && this.courtId == vars.courtId", message: "Replies must stay in the same court thread") {
+      id
+      courtId
+    }
+  }
+  courtComment_insert(data: {
+    courtId: $courtId
+    authorUid_expr: "auth.uid"
+    parentId: $parentId
+    body: $body
+    createdAt_expr: "request.time"
+  })
+}

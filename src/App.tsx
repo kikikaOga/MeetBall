@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import CourtComments from './UI/app/CourtComments'
 import { fetchNearbyCourts, fetchProvinceCourts, type Court, type Position, type Province } from './lib/openStreetMap'
 import './App.css'
 
@@ -116,7 +117,7 @@ export default function App() {
             {sortedCourts.map((c) => (
               <button key={c.id} onClick={() => openChat(c)}>
                 <span className="ring">🏀</span>
-                <small>{c.name}</small>
+                <small title={c.name}>{c.name}</small>
               </button>
             ))}
           </nav>
@@ -170,6 +171,7 @@ export default function App() {
               <a className="map-link" href={`https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lng}#map=18/${c.lat}/${c.lng}`} target="_blank" rel="noreferrer">
                 ดูตำแหน่งบนแผนที่
               </a>
+              <CourtComments courtId={c.id} />
             </article>
           ))}
           {!loading && !error && sortedCourts.length === 0 && <p className="muted">ไม่พบข้อมูลสนามบาสในพื้นที่นี้</p>}
