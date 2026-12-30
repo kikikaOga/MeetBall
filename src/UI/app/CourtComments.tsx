@@ -21,10 +21,14 @@ type CourtComment = {
   createdAt: string
 }
 
-async function fetchCourtComments(courtId: string) {
+function getCourtCommentsCollection(courtId: string) {
   if (!firestore) throw new Error('ยังไม่ได้ตั้งค่า Firebase Firestore')
+  return collection(firestore, 'courts', encodeURIComponent(courtId), 'comments')
+}
+
+async function fetchCourtComments(courtId: string) {
   const commentsQuery = query(
-    collection(firestore, 'courts', courtId, 'comments'),
+    getCourtCommentsCollection(courtId),
     orderBy('createdAt', 'desc'),
     limit(500),
   )
@@ -150,7 +154,7 @@ function CommentsPanel({ courtId }: { courtId: string }) {
     try {
       const parentId = replyTo?.id ?? null
       const newComment = await addDoc(
-        collection(firestore, 'courts', courtId, 'comments'),
+        getCourtCommentsCollection(courtId),
         {
           authorUid: userId,
           body,
