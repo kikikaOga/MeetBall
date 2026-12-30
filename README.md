@@ -2,19 +2,23 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## Firebase Authentication and SQL Connect
+## Firebase Authentication and Cloud Firestore
 
-Copy `.env.example` to `.env.local` and add the Firebase web app config from **Project settings → General → Your apps**. Enable **Email/Password** in **Authentication → Sign-in method**.
+Copy `.env.example` to `.env.local` and add the Firebase web app config from **Project settings → General → Your apps**. Enable **Email/Password** in **Authentication → Sign-in method**. The app keeps Firebase Authentication for accounts and stores court comments and replies in Firestore at `courts/{courtId}/comments/{commentId}`.
 
-The local setup uses the Firebase Auth and SQL Connect emulators. Start them with:
+Create the Firestore database in the Firebase console before using comments in production. Choose its location carefully because it cannot be changed later; `asia-southeast1` (Singapore) is a reasonable choice for users in Thailand. Deploy the security rules with:
 
 ```bash
-npx --yes firebase-tools@latest emulators:start --only auth,dataconnect
+npx --yes firebase-tools@latest deploy --only firestore:rules --project meetball-76d57
 ```
 
-In another terminal, run `npm run dev`. The local env example enables emulator connections; do not enable that flag in production. The schema and operations are in `dataconnect/schema/schema.gql` and `dataconnect/example/queries.gql`. After changing them, run `npx --yes firebase-tools@latest dataconnect:compile --project meetball-76d57` to validate and regenerate the SDK.
+For local development, the example env file enables emulator connections. Start the Firebase Auth and Firestore emulators:
 
-Production SQL Connect requires a deployed Cloud SQL for PostgreSQL instance and may incur costs. Review Firebase billing and deployment settings before deploying it.
+```bash
+npx --yes firebase-tools@latest emulators:start --only auth,firestore
+```
+
+In another terminal, run `npm run dev`. Do not set `VITE_USE_FIREBASE_EMULATORS=true` in Vercel production environment variables. The app no longer uses SQL Connect; its existing Cloud SQL resources are left untouched and can be reviewed or removed separately in Firebase after checking billing and confirming they are no longer needed.
 
 Currently, two official plugins are available:
 

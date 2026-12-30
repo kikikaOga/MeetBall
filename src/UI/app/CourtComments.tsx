@@ -1,15 +1,52 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { onAuthStateChanged } from 'firebase/auth'
-import { createCourtComment, listCourtComments, replyToCourtComment, type ListCourtCommentsData } from '@dataconnect/generated'
-import { dataConnect, firebaseAuth } from '../../lib/firebase'
+import {
+  addDoc,
+  collection,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  Timestamp,
+} from 'firebase/firestore'
+import { firebaseAuth, firestore } from '../../lib/firebase'
 
-type CourtComment = ListCourtCommentsData['courtComments'][number]
+type CourtComment = {
+  id: string
+  courtId: string
+  parentId: string | null
+  body: string
+  createdAt: string
+}
 
 async function fetchCourtComments(courtId: string) {
-  if (!dataConnect) throw new Error('ยังไม่ได้ตั้งค่า Firebase Data Connect')
-  const { data } = await listCourtComments(dataConnect, { courtId })
-  return data.courtComments
+  if (!firestore) throw new Error('ยังไม่ได้ตั้งค่า Firebase Firestore')
+  const commentsQuery = query(
+    collection(firestore, 'courts', courtId, 'comments'),
+    orderBy('createdAt', 'desc'),
+    limit(500),
+  )
+  const snapshot = await getDocs(commentsQuery)
+  return snapshot.docs.map((document) => {
+    const comment = document.data()
+    if (
+      typeof comment.body !== 'string'
+      || !(comment.createdAt instanceof Timestamp)
+      || !(comment.parentId === null || typeof comment.parentId === 'string')
+      || typeof comment.authorUid !== 'string'
+    ) {
+      throw new Error('ข้อมูลคอมเมนต์ใน Firestore ไม่ถูกต้อง')
+    }
+    return {
+      id: document.id,
+      courtId,
+      parentId: comment.parentId,
+      body: comment.body,
+      createdAt: comment.createdAt.toDate().toISOString(),
+    }
+  })
 }
 
 function formatDate(value: string) {
@@ -80,7 +117,7 @@ function CommentsPanel({ courtId }: { courtId: string }) {
   const [userId, setUserId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<CourtComment | null>(null)
-  const [loading, setLoading] = useState(Boolean(dataConnect))
+  const [loading, setLoading] = useState(Boolean(firestore))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -106,25 +143,30 @@ function CommentsPanel({ courtId }: { courtId: string }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     const body = draft.trim()
-    if (!dataConnect || !userId || !body) return
+    if (!firestore || !userId || !body) return
 
     setSubmitting(true)
     setError('')
     try {
       const parentId = replyTo?.id ?? null
-      const { data } = replyTo
-        ? await replyToCourtComment(dataConnect, { courtId, parentId: replyTo.id, body })
-        : await createCourtComment(dataConnect, { courtId, body })
-      const id = data.courtComment_insert.id
+      const newComment = await addDoc(
+        collection(firestore, 'courts', courtId, 'comments'),
+        {
+          authorUid: userId,
+          body,
+          parentId,
+          createdAt: serverTimestamp(),
+        },
+      )
       const comment: CourtComment = {
-        id,
+        id: newComment.id,
         courtId,
         parentId,
         body,
         createdAt: new Date().toISOString(),
       }
       setComments((current) => [comment, ...current])
-      setOwnCommentIds((current) => [...current, id])
+      setOwnCommentIds((current) => [...current, newComment.id])
       setDraft('')
       setReplyTo(null)
     } catch (reason) {
@@ -140,7 +182,7 @@ function CommentsPanel({ courtId }: { courtId: string }) {
 
   return (
     <div className="comments-panel">
-      {!dataConnect && <p role="alert" className="status-error">ยังไม่ได้ตั้งค่า Firebase Data Connect</p>}
+      {!firestore && <p role="alert" className="status-error">ยังไม่ได้ตั้งค่า Firebase Firestore</p>}
       {error && <p role="alert" className="status-error">{error}</p>}
       {loading ? (
         <p className="muted">กำลังโหลดคอมเมนต์…</p>
