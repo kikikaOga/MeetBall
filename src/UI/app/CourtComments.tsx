@@ -17,6 +17,7 @@ type CourtComment = {
   id: string
   courtId: string
   parentId: string | null
+  authorName: string
   body: string
   createdAt: string
 }
@@ -40,6 +41,7 @@ async function fetchCourtComments(courtId: string) {
       || !(comment.createdAt instanceof Timestamp)
       || !(comment.parentId === null || typeof comment.parentId === 'string')
       || typeof comment.authorUid !== 'string'
+      || (comment.authorName !== undefined && typeof comment.authorName !== 'string')
     ) {
       throw new Error('ข้อมูลคอมเมนต์ใน Firestore ไม่ถูกต้อง')
     }
@@ -47,6 +49,7 @@ async function fetchCourtComments(courtId: string) {
       id: document.id,
       courtId,
       parentId: comment.parentId,
+      authorName: comment.authorName ?? 'สมาชิก',
       body: comment.body,
       createdAt: comment.createdAt.toDate().toISOString(),
     }
@@ -60,13 +63,11 @@ function formatDate(value: string) {
 function CommentItem({
   comment,
   comments,
-  ownCommentIds,
   canReply,
   onReply,
 }: {
   comment: CourtComment
   comments: CourtComment[]
-  ownCommentIds: string[]
   canReply: boolean
   onReply: (comment: CourtComment) => void
 }) {
@@ -77,7 +78,7 @@ function CommentItem({
   return (
     <article className={comment.parentId ? 'comment comment-reply' : 'comment'}>
       <header>
-        <strong>{ownCommentIds.includes(comment.id) ? 'คุณ' : 'สมาชิก'}</strong>
+        <strong>{comment.authorName}</strong>
         <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
       </header>
       <p>{comment.body}</p>
@@ -89,7 +90,6 @@ function CommentItem({
           key={reply.id}
           comment={reply}
           comments={comments}
-          ownCommentIds={ownCommentIds}
           canReply={canReply}
           onReply={onReply}
         />
@@ -117,7 +117,6 @@ export default function CourtComments({ courtId }: { courtId: string }) {
 
 function CommentsPanel({ courtId }: { courtId: string }) {
   const [comments, setComments] = useState<CourtComment[]>([])
-  const [ownCommentIds, setOwnCommentIds] = useState<string[]>([])
   const [userId, setUserId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<CourtComment | null>(null)
@@ -148,6 +147,11 @@ function CommentsPanel({ courtId }: { courtId: string }) {
     e.preventDefault()
     const body = draft.trim()
     if (!firestore || !userId || !body) return
+    const authorName = firebaseAuth?.currentUser?.displayName?.trim()
+    if (!authorName) {
+      setError('กรุณาตั้งชื่อผู้ใช้ก่อนคอมเมนต์')
+      return
+    }
 
     setSubmitting(true)
     setError('')
@@ -157,6 +161,7 @@ function CommentsPanel({ courtId }: { courtId: string }) {
         getCourtCommentsCollection(courtId),
         {
           authorUid: userId,
+          authorName,
           body,
           parentId,
           createdAt: serverTimestamp(),
@@ -166,11 +171,11 @@ function CommentsPanel({ courtId }: { courtId: string }) {
         id: newComment.id,
         courtId,
         parentId,
+        authorName,
         body,
         createdAt: new Date().toISOString(),
       }
       setComments((current) => [comment, ...current])
-      setOwnCommentIds((current) => [...current, newComment.id])
       setDraft('')
       setReplyTo(null)
     } catch (reason) {
@@ -199,32 +204,37 @@ function CommentsPanel({ courtId }: { courtId: string }) {
                 key={comment.id}
                 comment={comment}
                 comments={comments}
-                ownCommentIds={ownCommentIds}
                 canReply={Boolean(userId)}
                 onReply={setReplyTo}
               />
             ))}
           </div>
           {userId ? (
-            <form className="comments-form" onSubmit={submit}>
-              {replyTo && (
-                <p className="replying-to">
-                  กำลังตอบกลับ {ownCommentIds.includes(replyTo.id) ? 'คุณ' : 'สมาชิก'}
-                  <button type="button" onClick={() => setReplyTo(null)}>ยกเลิก</button>
-                </p>
-              )}
-              <textarea
-                aria-label="เขียนคอมเมนต์หรือคำตอบ"
-                placeholder="ถามหรือแชร์ข้อมูล เช่น สนามเปิดกี่โมง มีค่าเข้าหรือไม่"
-                maxLength={1000}
-                required
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-              />
-              <button className="btn" disabled={submitting || !draft.trim()}>
-                {submitting ? 'กำลังส่ง…' : replyTo ? 'ส่งคำตอบ' : 'ส่งคอมเมนต์'}
-              </button>
-            </form>
+            firebaseAuth?.currentUser?.displayName?.trim() ? (
+              <form className="comments-form" onSubmit={submit}>
+                {replyTo && (
+                  <p className="replying-to">
+                    กำลังตอบกลับ {replyTo.authorName}
+                    <button type="button" onClick={() => setReplyTo(null)}>ยกเลิก</button>
+                  </p>
+                )}
+                <textarea
+                  aria-label="เขียนคอมเมนต์หรือคำตอบ"
+                  placeholder="ถามหรือแชร์ข้อมูล เช่น สนามเปิดกี่โมง มีค่าเข้าหรือไม่"
+                  maxLength={1000}
+                  required
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <button className="btn" disabled={submitting || !draft.trim()}>
+                  {submitting ? 'กำลังส่ง…' : replyTo ? 'ส่งคำตอบ' : 'ส่งคอมเมนต์'}
+                </button>
+              </form>
+            ) : (
+              <p className="muted">
+                ตั้งชื่อผู้ใช้ก่อนคอมเมนต์ได้ที่ <Link to="/login">หน้าโปรไฟล์</Link>
+              </p>
+            )
           ) : (
             <p className="muted">ต้อง <Link to="/login">เข้าสู่ระบบ</Link> ก่อนจึงจะคอมเมนต์หรือตอบกลับได้</p>
           )}
