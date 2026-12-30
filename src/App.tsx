@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { onAuthStateChanged } from 'firebase/auth'
 import CourtComments from './UI/app/CourtComments'
 import { fetchNearbyCourts, fetchProvinceCourts, filterProvinces, type Court, type Position, type Province } from './lib/openStreetMap'
+import { firebaseAuth } from './lib/firebase'
 import './App.css'
 
 const supportsGeolocation = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
@@ -15,6 +17,9 @@ function distance(a: Position, b: Position) {
 }
 
 export default function App() {
+  const [authState, setAuthState] = useState<'loading' | 'signed-in' | 'signed-out'>(
+    firebaseAuth ? 'loading' : 'signed-out',
+  )
   const [province, setProvince] = useState<Province | null>(null)
   const [provinceSearch, setProvinceSearch] = useState('')
   const [provinceListOpen, setProvinceListOpen] = useState(false)
@@ -36,6 +41,13 @@ export default function App() {
   const [inChat, setInChat] = useState(false)
   const [liked, setLiked] = useState<string[]>([])
   const provincePickerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!firebaseAuth) return
+    return onAuthStateChanged(firebaseAuth, (user) => {
+      setAuthState(user ? 'signed-in' : 'signed-out')
+    })
+  }, [])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return
@@ -155,7 +167,7 @@ export default function App() {
     <main className="page app">
       <header className="top">
         <h1>ชู้ตไหนดี</h1>
-        <Link className="btn" to="/login">เข้าสู่ระบบ</Link>
+        {authState === 'signed-out' && <Link className="btn" to="/login">เข้าสู่ระบบ</Link>}
       </header>
 
       {inChat && activeCourt ? (
