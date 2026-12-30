@@ -120,37 +120,6 @@ html body #root {
   text-shadow: 1px 1px 0 var(--line);
 }
 
-.stories {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  padding: 14px 0;
-}
-
-.page .stories button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 76px;
-  flex-shrink: 0;
-  padding: 2px;
-}
-
-.stories small {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stories .ring {
-  width: 62px;
-  height: 62px;
-  font-size: 28px;
-}
-
 .ring {
   display: grid;
   place-items: center;
@@ -299,20 +268,97 @@ html body #root {
   color: var(--red);
 }
 
-.chat h2 {
+.chat,
+.inbox {
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 12px 0;
+  border-bottom: 2px solid var(--line);
+}
+
+.chat-header button {
+  padding: 4px 8px;
+  color: var(--blue);
+  font-size: 24px;
+}
+
+.chat h2,
+.inbox h2 {
   font-size: 18px;
 }
 
+.inbox h2 {
+  padding: 16px 0 10px;
+}
+
+.inbox-empty {
+  padding: 48px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.inbox-list {
+  display: grid;
+}
+
+.page .inbox-room {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 4px;
+  border-bottom: 1px solid #ffffff30;
+  text-align: left;
+}
+
+.inbox-room .ring {
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+}
+
+.inbox-room-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-room-copy strong,
+.inbox-room-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-room-copy small,
+.inbox-room time {
+  color: var(--muted);
+}
+
+.inbox-room time {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
 .messages {
+  display: flex;
+  flex-direction: column;
   height: 55dvh;
   overflow-y: auto;
+  padding: 12px 4px;
 }
 
 .bubble {
   width: fit-content;
   max-width: 80%;
-  margin: 0 0 8px auto;
+  margin: 0 0 8px;
   padding: 8px 14px;
   border: 2px solid var(--line);
   border-radius: 16px 16px 2px 16px;
@@ -320,6 +366,26 @@ html body #root {
   box-shadow: 2px 2px 0 var(--shadow);
   color: #10120b;
   overflow-wrap: anywhere;
+}
+
+.bubble strong {
+  font-size: 12px;
+}
+
+.bubble-own {
+  align-self: flex-end;
+  margin-left: auto;
+  border-radius: 16px 16px 2px 16px;
+  background: var(--highlight);
+  color: #10120b;
+}
+
+.bubble-other {
+  align-self: flex-start;
+  margin-right: auto;
+  border-radius: 16px 16px 16px 2px;
+  background: #272d42;
+  color: var(--ink);
 }
 
 .chat form {
@@ -556,9 +622,4 @@ html body #root {
     padding-inline: clamp(24px, 3vw, 48px);
   }
 
-  .chat {
-    width: 100%;
-    max-width: 600px;
-    margin-inline: auto;
-  }
 }
