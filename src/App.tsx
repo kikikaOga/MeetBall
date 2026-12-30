@@ -16,6 +16,7 @@ function distance(a: Position, b: Position) {
 
 export default function App() {
   const [province, setProvince] = useState<Province | null>(null)
+  const [provinceSearch, setProvinceSearch] = useState('')
   const [me, setMe] = useState<Position | null>(null)
   const [locationReady, setLocationReady] = useState(!supportsGeolocation)
   const [courts, setCourts] = useState<Court[]>([])
@@ -88,6 +89,8 @@ export default function App() {
   const sortedCourts = [...courts].sort((a, b) => me ? distance(me, a) - distance(me, b) : a.name.localeCompare(b.name, 'th'))
 
   function locate() {
+    setProvince(null)
+    setProvinceSearch('')
     if (!navigator.geolocation) {
       setStatus('เบราว์เซอร์นี้หาตำแหน่งไม่ได้ ลองเลือกจังหวัดแทน')
       return setLocationReady(true)
@@ -157,11 +160,15 @@ export default function App() {
 
           <div className="filters">
             <button className="btn" aria-pressed={province === null} onClick={locate}>ใกล้ฉัน</button>
-            <select
-              aria-label="เลือกจังหวัด"
-              value={province ?? ''}
+            <input
+              type="search"
+              aria-label="ค้นหาจังหวัด"
+              list="province-options"
+              placeholder="ค้นหาจังหวัด เช่น เชียงใหม่"
+              value={provinceSearch}
               onChange={(e) => {
                 const value = e.target.value
+                setProvinceSearch(value)
                 if (value === '') {
                   setProvince(null)
                   if (me) setStatus('')
@@ -174,10 +181,10 @@ export default function App() {
                   setStatus('')
                 }
               }}
-            >
-              <option value="">ใกล้ฉัน</option>
-              {PROVINCES.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
+            />
+            <datalist id="province-options">
+              {PROVINCES.map((option) => <option key={option} value={option} />)}
+            </datalist>
           </div>
           <p role="status" className="muted">{status}</p>
           {loading && <p role="status" className="muted">กำลังค้นหาสนามบาสจาก OpenStreetMap…</p>}

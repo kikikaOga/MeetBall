@@ -168,6 +168,11 @@ html body #root {
   gap: 8px;
 }
 
+.filters input[type='search'] {
+  flex: 1;
+  min-width: 0;
+}
+
 .muted,
 .post small {
   color: var(--muted);
